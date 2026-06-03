@@ -1,0 +1,26 @@
+ 
+# Virtual environments
+ocr-env/
+venv/
+.env/
+
+# Python
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# JetBrains
+.idea/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Models
+*.h5
+*.pth
+*.pt
+
+# Logs
+*.log
