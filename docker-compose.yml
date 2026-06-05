@@ -8,9 +8,9 @@ services:
       - "8501:8501"
     depends_on:
       - ocr-backend
-      - nlp-service
     networks:
-      - ocr-net
+      - frontend_net
+      
 
   ocr-backend:
     build: ./ocr-backend
@@ -21,7 +21,10 @@ services:
     depends_on:
       - database
     networks:
-      - ocr-net
+      - frontend_net
+      - backend_net
+    volumes:
+      - ocr_cache:/root/.paddleocr
 
   nlp-service:
     build: ./nlp-service
@@ -32,13 +35,13 @@ services:
     depends_on:
       - database
     networks:
-      - ocr-net
+      - backend_net
 
   database:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB:       sroie
-      POSTGRES_USER:     user
+      POSTGRES_DB: sroie
+      POSTGRES_USER: user
       POSTGRES_PASSWORD: pass
     ports:
       - "5432:5432"
@@ -46,11 +49,14 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
-      - ocr-net
+      - backend_net
 
 networks:
-  ocr-net:
+  frontend_net:
+    driver: bridge
+  backend_net:
     driver: bridge
 
 volumes:
   pgdata:
+  ocr_cache:

@@ -1,12 +1,12 @@
--- ─────────────────────────────────────────
+
 -- Base de données : sroie
--- ─────────────────────────────────────────
+
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
--- ─────────────────────────────────────────
+
 -- TABLE 1 : reçus bruts
--- ─────────────────────────────────────────
+
 CREATE TABLE IF NOT EXISTS receipts (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     filename        VARCHAR(255)    NOT NULL,
@@ -18,9 +18,9 @@ CREATE TABLE IF NOT EXISTS receipts (
     updated_at      TIMESTAMP       DEFAULT NOW()
 );
 
--- ─────────────────────────────────────────
+
 -- TABLE 2 : champs extraits par le NLP
--- ─────────────────────────────────────────
+
 CREATE TABLE IF NOT EXISTS extracted_fields (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     receipt_id      UUID NOT NULL UNIQUE
@@ -38,9 +38,9 @@ CREATE TABLE IF NOT EXISTS extracted_fields (
     created_at      TIMESTAMP       DEFAULT NOW()
 );
 
--- ─────────────────────────────────────────
+
 -- TABLE 3 : vérité terrain SROIE
--- ─────────────────────────────────────────
+
 CREATE TABLE IF NOT EXISTS ground_truth (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     filename        VARCHAR(255)    NOT NULL UNIQUE,
@@ -51,9 +51,9 @@ CREATE TABLE IF NOT EXISTS ground_truth (
     created_at      TIMESTAMP       DEFAULT NOW()
 );
 
--- ─────────────────────────────────────────
+
 -- TABLE 4 : scores de précision
--- ─────────────────────────────────────────
+
 CREATE TABLE IF NOT EXISTS evaluation_scores (
     id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     receipt_id      UUID NOT NULL UNIQUE
@@ -67,9 +67,9 @@ CREATE TABLE IF NOT EXISTS evaluation_scores (
     created_at      TIMESTAMP       DEFAULT NOW()
 );
 
--- ─────────────────────────────────────────
+
 -- INDEX
--- ─────────────────────────────────────────
+
 CREATE INDEX IF NOT EXISTS idx_receipts_status
     ON receipts(status);
 
@@ -85,9 +85,9 @@ CREATE INDEX IF NOT EXISTS idx_gt_filename
 CREATE INDEX IF NOT EXISTS idx_eval_receipt
     ON evaluation_scores(receipt_id);
 
--- ─────────────────────────────────────────
+
 -- VUE : résumé complet par reçu
--- ─────────────────────────────────────────
+
 CREATE OR REPLACE VIEW receipt_summary AS
 SELECT
     r.id,
@@ -112,9 +112,9 @@ LEFT JOIN extracted_fields  e  ON e.receipt_id = r.id
 LEFT JOIN evaluation_scores ev ON ev.receipt_id = r.id
 ORDER BY r.created_at DESC;
 
--- ─────────────────────────────────────────
+
 -- VUE : statistiques globales
--- ─────────────────────────────────────────
+
 CREATE OR REPLACE VIEW global_stats AS
 SELECT
     COUNT(*)                                        AS total_receipts,

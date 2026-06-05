@@ -10,6 +10,7 @@ import urllib.request
 import psycopg2
 from psycopg2.extras import RealDictCursor
 import uuid
+import requests
 
 
 
@@ -123,11 +124,28 @@ async def run_ocr(file: UploadFile = File(...)):
         })
 
     full_text   = "\n".join(l["text"] for l in parsed_lines)
+    # ── NLP CALL ─────────────────────────────────────
+    file_id = str(uuid.uuid4())
+    nlp_result = {}
+
+    try:
+        nlp_response = requests.post(
+            "http://nlp-service:8002/analyze",
+            json={"text": full_text, "receipt_id": file_id},
+            timeout=30
+        )
+        nlp_response.raise_for_status()
+        nlp_result = nlp_response.json()
+
+    except Exception as e:
+        print(f"[WARNING] NLP service failed: {e}")
+        nlp_result = {}
+
     confidences = [l["confidence"] for l in parsed_lines]
     avg_conf    = round(sum(confidences) / len(confidences), 4) if confidences else 0.0
 
     # ── Sauvegarde en base ──
-    file_id = str(uuid.uuid4())
+    
     try:
         save_receipt(
             file_id        = file_id,
@@ -147,6 +165,7 @@ async def run_ocr(file: UploadFile = File(...)):
         "nb_lines":       len(parsed_lines),
         "avg_confidence": avg_conf,
         "filename":       file.filename,
+        "nlp_result":     nlp_result
     }
 
 

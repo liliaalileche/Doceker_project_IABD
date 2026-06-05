@@ -5,7 +5,7 @@ from PIL import Image
 
 
 OCR_API_URL  = "http://ocr-backend:8001/ocr"
-NLP_API_URL  = "http://nlp-service:8002/analyze"
+#NLP_API_URL  = "http://nlp-service:8002/analyze"
 
 
 st.set_page_config(page_title="OCR Intelligent", layout="wide")
@@ -24,12 +24,12 @@ if uploaded_file is not None:
 
     if st.button("Run OCR ", use_container_width=True):
 
-        # ── Étape 1 : OCR ──────────────────────────────────
+        ####OCR 
         with st.spinner("Running OCR..."):
             uploaded_file.seek(0)
             files = {"file": (uploaded_file.name, uploaded_file.read(), "image/jpeg")}
             try:
-                ocr_response = requests.post(OCR_API_URL, files=files, timeout=120)
+                ocr_response = requests.post(OCR_API_URL, files=files, timeout=200)
                 ocr_response.raise_for_status()
             except requests.exceptions.ConnectionError:
                 st.error("Cannot reach OCR backend (ocr-backend:8001)")
@@ -38,7 +38,7 @@ if uploaded_file is not None:
                 st.error("OCR service timeout")
                 st.stop()
 
-        # ← receipt_id récupéré ici
+        ####receipt_id récupéré ici
         ocr_data   = ocr_response.json()
         ocr_text   = ocr_data.get("text", "")
         receipt_id = ocr_data.get("receipt_id")
@@ -52,25 +52,10 @@ if uploaded_file is not None:
                 f"ID: `{receipt_id}`"
             )
 
-        # ── Étape 2 : NLP ───────────────────────────────────
-        with st.spinner("Analyzing text (NLP)..."):
-            try:
-                nlp_response = requests.post(
-                    NLP_API_URL,
-                    json={
-                        "text":       ocr_text,
-                        "receipt_id": receipt_id,
-                    },
-                    timeout=30
-                )
-                nlp_response.raise_for_status()
-            except requests.exceptions.ConnectionError:
-                st.error("Cannot reach NLP service (nlp-service:8002)")
-                st.stop()
+         # NLP result comes from backend now
+        nlp_result = ocr_data.get("nlp_result", {})
 
-        nlp_result = nlp_response.json()
-
-        # ── Champs extraits ─────────────────────────────────
+        
         st.divider()
         st.subheader("Extracted Fields")
 
@@ -82,21 +67,27 @@ if uploaded_file is not None:
             ("Total",   nlp_result.get("total")),
         ]
         for label, value in fields:
-            st.markdown(f"**{label}**")
-            st.write(value or "—")
+            st.metric(label=label, value=value or "—")
             st.divider()
 
-        # ── Evaluation vs Ground Truth ──────────────────────
+        ####Evaluation 
         evaluation = nlp_result.get("evaluation")
         
         st.divider()
-        st.subheader("Confidence Scores")
-        conf = nlp_result.get("confidence", {})
-        score_cols = st.columns(len(conf))
-        for col, (field, score) in zip(score_cols, conf.items()):
-            with col:
-                st.metric(label=field, value=f"{score:.0%}")
+        
+        conf = nlp_result.get("confidence") or {}
 
-        # ── JSON brut ───────────────────────────────────────
+        st.subheader("Confidence Scores")
+
+        if isinstance(conf, dict) and len(conf) > 0:
+            score_cols = st.columns(len(conf))
+
+            for col, (field, score) in zip(score_cols, conf.items()):
+                with col:
+                    st.metric(field, f"{score:.0%}")
+        else:
+            st.warning("No confidence scores returned by NLP")
+
+        ####JSON brut 
         with st.expander("Raw JSON"):
             st.json(nlp_result)

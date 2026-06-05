@@ -138,6 +138,7 @@ def extract_address(lines: list[str]) -> tuple[str | None, float]:
 
 def extract_date(lines: list[str]) -> tuple[str | None, float]:
     patterns = [
+        (r"\b(\d{2}/\d{2}/\d{4})\d{1,2}:\d{2}:\d{2}\s*(?:AM|PM)?\b", 0.96),
         (r"\b(\d{2}[/\-]\d{2}[/\-]\d{4})\b",                                                       0.95),
         (r"\b(\d{4}[/\-]\d{2}[/\-]\d{2})\b",                                                       0.95),
         (r"\b(\d{2}[/\-]\d{2}[/\-]\d{4})\d{2}:\d{2}",                                              0.93),
@@ -154,20 +155,53 @@ def extract_date(lines: list[str]) -> tuple[str | None, float]:
 
 
 def extract_total(lines: list[str]) -> tuple[str | None, float]:
+
+    # ── 0. nettoyage OCR ─────────────────────────────
+    lines = [l.strip().upper() for l in lines if l and l.strip()]
+
     patterns = [
-        (r"GRAND\s*TOTAL\s*[:\-]?\s*([\d]+[.,]\d{2})",       0.97),
-        (r"NET\s*TOTAL\s*[:\-]?\s*([\d]+[.,]\d{2})",         0.95),
-        (r"AMOUNT\s*DUE\s*[:\-]?\s*([\d]+[.,]\d{2})",        0.95),
-        (r"TOTAL\s*(?:AMOUNT)?\s*[:\-]?\s*([\d]+[.,]\d{2})", 0.90),
-        (r"(?:^|\s)TOTAL\s+([\d]+[.,]\d{2})",                0.88),
-        (r"CASH\s*[:\-]?\s*([\d]+[.,]\d{2})",                0.70),
+        (r"TOTAL\s*INCLUDES?\s*G?S?T.*?(\d+[.,]\d{2})", 0.92),
+        (r"GRAND\s*TOTAL\s*[:\-]?\s*(\d+[.,]\d{2})", 0.97),
+        (r"NET\s*TOTAL\s*[:\-]?\s*(\d+[.,]\d{2})", 0.95),
+        (r"AMOUNT\s*DUE\s*[:\-]?\s*(\d+[.,]\d{2})", 0.95),
+        (r"TOTAL\s*(?:AMOUNT)?\s*[:\-]?\s*(\d+[.,]\d{2})", 0.90),
+        (r"(?:^|\s)TOTAL\s+(\d+[.,]\d{2})", 0.88),
+        (r"CASH\s*[:\-]?\s*(\d+[.,]\d{2})", 0.70),
     ]
-    full_text = "\n".join(lines).upper()
+
+    full_text = "\n".join(lines)
+
+    # ── 1. regex classique ───────────────────────────
     for pattern, confidence in patterns:
         m = re.search(pattern, full_text)
         if m:
-            val = m.group(1).replace(",", ".")
-            return val, confidence
+            return m.group(1).replace(",", "."), confidence
+
+    # ── 2. fallback intelligent TOTAL + GST / TAX ────
+    for i, line in enumerate(lines):
+
+        if "TOTAL" in line and ("GsT" in line or "TAX" in line):
+
+            # 2.1 montant dans la même ligne
+            m = re.search(r"(\d+[.,]\d{2})", line)
+            if m:
+                return m.group(1).replace(",", "."), 0.90
+
+            # 2.2 montant dans les 3 lignes suivantes
+            for j in range(1, 4):
+                if i + j < len(lines):
+                    m2 = re.search(r"(\d+[.,]\d{2})", lines[i + j])
+                    if m2:
+                        return m2.group(1).replace(",", "."), 0.88
+
+    # ── 3. fallback global TOTAL (ULTIME) ───────────
+    for i, line in enumerate(lines):
+        if "TOTAL" in line:
+            for j in range(i, min(i + 5, len(lines))):
+                m = re.search(r"(\d+[.,]\d{2})", lines[j])
+                if m:
+                    return m.group(1).replace(",", "."), 0.70
+
     return None, 0.0
 
 
@@ -268,7 +302,7 @@ def evaluate(extracted: dict, ground_truth: dict) -> dict:
     }
 
 
-# ── Endpoints ─────────────────────────────────────────────
+####Endpoints 
 
 @app.get("/")
 def root():
