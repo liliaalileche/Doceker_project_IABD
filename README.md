@@ -1,4 +1,3 @@
-# Doceker_project_IABD
 # OCR Intelligent System 
 
 Système de numérisation intelligente de reçus basé sur PaddleOCR, avec extraction automatique des champs clés et persistance en base de données PostgreSQL.
